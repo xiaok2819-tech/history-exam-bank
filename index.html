@@ -664,6 +664,7 @@
   .verdict-bar.ok { background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); }
   .verdict-bar.bad { background: var(--seal-soft); color: var(--seal); border: 1px solid var(--seal); }
   .verdict-bar.free { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); }
+  .verdict-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
   .exp-block {
     background: var(--surface-sub);
@@ -995,7 +996,7 @@
   }
   .toast {
     position: fixed;
-    bottom: 22px;
+    bottom: 78px;
     left: 50%;
     transform: translateX(-50%) translateY(16px);
     background: var(--primary);
@@ -1012,13 +1013,62 @@
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+  /* Floating Quick Navigation Bar */
+  .floating-nav {
+    position: fixed;
+    bottom: 16px;
+    right: 20px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 99px;
+    padding: 7px 10px;
+    box-shadow: var(--shadow-lg);
+    z-index: 900;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .floating-nav.show { display: flex; }
+  .floating-nav .f-counter {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    padding: 0 4px;
+    white-space: nowrap;
+  }
+
   @media (max-width: 768px) {
-    .app-shell { padding: 12px 12px 48px; }
+    .app-shell { padding: 12px 12px 92px; }
     .topbar { padding: 14px 16px; }
     .filter-card { padding: 12px 14px; }
     .kbd-hint { display: none; }
     .q-footer { justify-content: space-between; }
     .q-footer .btn { flex: 1; justify-content: center; padding: 10px 14px; }
+    .floating-nav {
+      left: 0;
+      right: 0;
+      bottom: 0;
+      border-radius: 16px 16px 0 0;
+      border-left: none;
+      border-right: none;
+      border-bottom: none;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .floating-nav .f-nav-btn {
+      flex: 1;
+      justify-content: center;
+      padding: 10px 12px;
+      font-size: 0.94rem;
+      font-weight: 600;
+    }
+    .floating-nav .f-star-btn {
+      padding: 10px 11px;
+      flex-shrink: 0;
+    }
   }
 
   /* Print Styles */
@@ -1172,6 +1222,13 @@
       </div>
     </div>
   </div>
+</div>
+
+<div class="floating-nav no-print" id="floatingNav" aria-label="快捷切題列">
+  <button class="btn btn-sm f-nav-btn" id="floatPrevBtn">← 上一題</button>
+  <button class="btn btn-sm f-star-btn" id="floatStarBtn" title="收藏此題">☆</button>
+  <span class="f-counter" id="floatCounter">1 / 1</span>
+  <button class="btn btn-primary btn-sm f-nav-btn" id="floatNextBtn">下一題 →</button>
 </div>
 
 <div class="toast no-print" id="toastEl"></div>
@@ -7941,34 +7998,47 @@ function renderImageHtml(imgKey) {
   `;
 }
 
-function renderExplanationHtml(q, userChoice, compactOnly = false, isPeeked = false) {
+function renderExplanationHtml(q, userChoice, compactOnly = false, isPeeked = false, hasNext = false) {
   const exp = q.explanation;
+  const quickNextBtn = hasNext ? `<button class="btn btn-primary btn-sm" data-action="next-q">下一題 →</button>` : '';
   let verdictHtml = '';
   if (userChoice) {
     if (q.answer === 'FREE') {
       verdictHtml = `
         <div class="verdict-bar free">
           <span>⚖️ 大考中心官方公告送分題（您選擇了 ${userChoice}，本題所有考生均給分）</span>
-          <button class="btn btn-sm" data-action="redo" data-id="${q.id}">重新作答</button>
+          <div class="verdict-actions">
+            <button class="btn btn-sm" data-action="redo" data-id="${q.id}">重新作答</button>
+            ${quickNextBtn}
+          </div>
         </div>`;
     } else if (userChoice === q.answer) {
       verdictHtml = `
         <div class="verdict-bar ok">
           <span>✅ 答對了！正確答案為 (${q.answer})</span>
-          <button class="btn btn-sm" data-action="redo" data-id="${q.id}">重做此題</button>
+          <div class="verdict-actions">
+            <button class="btn btn-sm" data-action="redo" data-id="${q.id}">重做此題</button>
+            ${quickNextBtn}
+          </div>
         </div>`;
     } else {
       verdictHtml = `
         <div class="verdict-bar bad">
           <span>❌ 答錯了！您選擇 (${userChoice})，正確答案為 (${q.answer}) — 已自動收錄至錯題本</span>
-          <button class="btn btn-sm" data-action="redo" data-id="${q.id}">重新作答</button>
+          <div class="verdict-actions">
+            <button class="btn btn-sm" data-action="redo" data-id="${q.id}">重新作答</button>
+            ${quickNextBtn}
+          </div>
         </div>`;
     }
   } else if (isPeeked) {
     verdictHtml = `
       <div class="verdict-bar free">
         <span>👁️ 已直接檢視詳解（未計入作答率與正確率，隨時可重新挑戰）</span>
-        <button class="btn btn-sm" data-action="redo" data-id="${q.id}">隱藏詳解重新作答</button>
+        <div class="verdict-actions">
+          <button class="btn btn-sm" data-action="redo" data-id="${q.id}">隱藏詳解重新作答</button>
+          ${quickNextBtn}
+        </div>
       </div>`;
   }
 
@@ -8137,7 +8207,7 @@ function renderPracticeView(filtered) {
 
         <div class="options-list">${optsHtml}</div>
 
-        ${revealed ? renderExplanationHtml(q, userChoice, false, isPeeked) : `
+        ${revealed ? renderExplanationHtml(q, userChoice, false, isPeeked, ui.currentIndex < filtered.length - 1) : `
           <div style="display:flex;justify-content:flex-end;">
             <button class="btn btn-ghost btn-sm" data-action="peek" data-id="${q.id}">👁️ 直接查看詳解</button>
           </div>
@@ -8258,6 +8328,37 @@ function renderReviewView(filtered) {
   `;
 }
 
+function updateFloatingNav(filtered) {
+  const bar = document.getElementById('floatingNav');
+  if (!bar) return;
+  if (ui.mode === 'review' || filtered.length === 0) {
+    bar.classList.remove('show');
+    return;
+  }
+  const q = filtered[ui.currentIndex];
+  const isStar = q && !!state.bookmarks[q.id];
+  document.getElementById('floatPrevBtn').disabled = ui.currentIndex <= 0;
+  document.getElementById('floatNextBtn').disabled = ui.currentIndex >= filtered.length - 1;
+  const starBtn = document.getElementById('floatStarBtn');
+  starBtn.textContent = isStar ? '★' : '☆';
+  starBtn.classList.toggle('btn-seal', isStar);
+  starBtn.dataset.id = q ? q.id : '';
+  document.getElementById('floatCounter').textContent = `${ui.currentIndex + 1}/${filtered.length}`;
+  bar.classList.add('show');
+}
+
+function scrollToQuestionTop() {
+  if (window.innerWidth <= 768) {
+    const mount = document.getElementById('mainMount');
+    if (mount) {
+      const y = mount.getBoundingClientRect().top + window.scrollY - 10;
+      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      return;
+    }
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function render() {
   const filtered = getFilteredQuestions();
   updateStats(filtered);
@@ -8266,6 +8367,7 @@ function render() {
   } else {
     renderPracticeView(filtered);
   }
+  updateFloatingNav(filtered);
 }
 
 function handleChoice(letter) {
@@ -8289,7 +8391,7 @@ function goPrevQuestion() {
   ui.currentIndex--;
   render();
   saveSession();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  scrollToQuestionTop();
 }
 
 function goNextQuestion() {
@@ -8303,7 +8405,7 @@ function goNextQuestion() {
   }
   render();
   saveSession();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  scrollToQuestionTop();
 }
 
 function jumpToFilteredIndex(targetIdx) {
@@ -8320,7 +8422,7 @@ function jumpToFilteredIndex(targetIdx) {
   }
   render();
   saveSession();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  scrollToQuestionTop();
 }
 
 // Event Listeners
@@ -8636,6 +8738,8 @@ document.getElementById('mainMount').addEventListener('click', e => {
       delete state.wrongBook[id];
       saveState();
       render();
+    } else if (action === 'next-q') {
+      goNextQuestion();
     }
     return;
   }
@@ -8668,6 +8772,39 @@ document.getElementById('mainMount').addEventListener('click', e => {
     return;
   }
 });
+
+// Floating Quick Nav Events
+document.getElementById('floatPrevBtn').addEventListener('click', () => goPrevQuestion());
+document.getElementById('floatNextBtn').addEventListener('click', () => goNextQuestion());
+document.getElementById('floatStarBtn').addEventListener('click', function () {
+  const id = this.dataset.id;
+  if (!id) return;
+  if (state.bookmarks[id]) delete state.bookmarks[id];
+  else state.bookmarks[id] = true;
+  saveState();
+  render();
+});
+
+// Touch Swipe Left/Right to switch questions on mobile
+let touchStartX = 0, touchStartY = 0, touchTrack = false;
+document.getElementById('mainMount').addEventListener('touchstart', e => {
+  if (ui.mode === 'review' || e.touches.length !== 1) { touchTrack = false; return; }
+  if (document.getElementById('lightbox').classList.contains('open') || syncModal.classList.contains('open')) { touchTrack = false; return; }
+  if (e.target.closest('.table-wrap, input, textarea, select')) { touchTrack = false; return; }
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+  touchTrack = true;
+}, { passive: true });
+document.getElementById('mainMount').addEventListener('touchend', e => {
+  if (!touchTrack || !e.changedTouches.length) return;
+  touchTrack = false;
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  const dy = e.changedTouches[0].clientY - touchStartY;
+  if (Math.abs(dx) >= 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+    if (dx < 0) goNextQuestion();
+    else goPrevQuestion();
+  }
+}, { passive: true });
 
 // Lightbox close
 document.getElementById('lightbox').addEventListener('click', () => {
